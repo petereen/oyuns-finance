@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { isIndexingAllowed } from "@/lib/indexing";
+import { isIndexingAllowed, isSiteEnabled } from "@/lib/indexing";
 
 const locales = ["mn", "ru"];
 const defaultLocale = "mn";
@@ -39,6 +39,19 @@ function noindex(response: NextResponse) {
   return response;
 }
 
+// Deliberately bare: no branding, links or hint that a site exists here.
+function siteDisabled() {
+  return noindex(
+    new NextResponse(
+      '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>404 Not Found</title><h1>404 Not Found</h1>',
+      {
+        status: 404,
+        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+      }
+    )
+  );
+}
+
 function assessmentMiddleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
@@ -70,6 +83,9 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (isAssessmentHost(requestHost(request))) return assessmentMiddleware(request);
+
+  // The careers subdomain above is not affected by this switch.
+  if (!isSiteEnabled()) return siteDisabled();
 
   // Check if there is any supported locale in the pathname
   const pathnameHasLocale = locales.some(
