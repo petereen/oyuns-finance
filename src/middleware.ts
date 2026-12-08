@@ -39,17 +39,16 @@ function noindex(response: NextResponse) {
   return response;
 }
 
-// Deliberately bare: no branding, links or hint that a site exists here.
-function siteDisabled() {
-  return noindex(
-    new NextResponse(
-      '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex, nofollow"><title>404 Not Found</title><h1>404 Not Found</h1>',
-      {
-        status: 404,
-        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
-      }
-    )
-  );
+// Show the designed 404 page, without the site's navbar or footer.
+function siteDisabled(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  // The only public file that page loads.
+  if (pathname === "/logo-main.svg") return noindex(NextResponse.next());
+
+  const url = request.nextUrl.clone();
+  url.pathname = /^\/ru(\/|$)/.test(pathname) ? "/offline/ru" : "/offline/mn";
+  url.search = "";
+  return noindex(NextResponse.rewrite(url, { status: 404 }));
 }
 
 function assessmentMiddleware(request: NextRequest) {
@@ -85,7 +84,7 @@ export function middleware(request: NextRequest) {
   if (isAssessmentHost(requestHost(request))) return assessmentMiddleware(request);
 
   // The careers subdomain above is not affected by this switch.
-  if (!isSiteEnabled()) return siteDisabled();
+  if (!isSiteEnabled()) return siteDisabled(request);
 
   // Check if there is any supported locale in the pathname
   const pathnameHasLocale = locales.some(
